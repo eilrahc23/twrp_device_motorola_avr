@@ -72,6 +72,13 @@ jobs:
           mkdir -p device/motorola
           mv device-tree device/motorola/avr
           device/motorola/avr/scripts/apply-source-patches.sh . || true
+          if [ ! -f "build/make/target/product/virtual_ab_ota/compression_with_xor.mk" ]; then
+            if [ -f "build/make/target/product/virtual_ab_ota/compression.mk" ]; then
+             sed -i 's/compression_with_xor\.mk/compression.mk/g' device/motorola/avr/*.mk
+            else
+             sed -i '/compression_with_xor\.mk/d' device/motorola/avr/*.mk
+            fi
+          fi
           for v in AVR_OS_VERSION AVR_OS_PATCH AVR_VENDOR_PATCH; do
             val=$(sed -n "s/^$v := //p" device/motorola/avr/BoardConfig.mk)
             [ -n "$val" ] || { echo "$v not set"; exit 1; }

@@ -43,7 +43,12 @@ jobs:
         run: |
           export DEBIAN_FRONTEND=noninteractive
           sudo apt-get update
-          sudo apt-get install -y repo lz4 cpio binutils
+          sudo apt-get install -y repo lz4 cpio binutils zram-tools
+          sudo modprobe zram
+          echo lz4 | sudo tee /sys/block/zram0/comp_algorithm
+          echo 12G | sudo tee /sys/block/zram0/disksize
+          sudo mkswap /dev/zram0
+          sudo swapon -p 100 /dev/zram0
           git config --global user.name "${{ github.actor }}"
           git config --global user.email "${{ github.actor }}@users.noreply.github.com"
           free -h
@@ -95,7 +100,7 @@ jobs:
           (while true; do echo "$(date +%T) Building TWRP..."; free -h | sed -n 2p; sleep 60; done) &
           TIP_PID=$!
           set -o pipefail
-          m recoveryimage 2>&1 | tee build.log
+          m -j2 recoveryimage 2>&1 | tee build.log
           RC=$?
           kill $TIP_PID
           exit $RC

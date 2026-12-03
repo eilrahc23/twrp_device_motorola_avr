@@ -24,6 +24,14 @@ jobs:
 
       - name: Maximize build space
         uses: easimon/maximize-build-space@master
+        with:
+          root-reserve-mb: 4096
+          swap-size-mb: 4096
+          remove-dotnet: 'true'
+          remove-android: 'true'
+          remove-haskell: 'true'
+          remove-codeql: 'true'
+          remove-docker-images: 'true'
 
       - name: Check out device tree
         uses: actions/checkout@v4
@@ -38,22 +46,8 @@ jobs:
 
       - name: Setup zram
         run: |
-          sudo apt-get update
-          if sudo apt-get install -y linux-modules-extra-$(uname -r) zram-tools 2>/dev/null; then
-            sudo modprobe zram
-            sudo sed -i 's/^#PERCENT=50/PERCENT=90/' /etc/default/zramswap
-            sudo sed -i 's/^#PRIORITY=100/PRIORITY=1000/' /etc/default/zramswap
-            sudo systemctl restart zramswap
-            zramctl
-          else
-            echo "zram module not available for $(uname -r), falling back to 8G swapfile..."
-            sudo fallocate -l 8G /swapfile
-            sudo chmod 600 /swapfile
-            sudo mkswap /swapfile
-            sudo swapon /swapfile
-          fi
           free -h
-          df -h .
+          df -h
 
       - name: Setup environment
         run: |

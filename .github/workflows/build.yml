@@ -15,7 +15,7 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     permissions:
       contents: read
     steps:
@@ -46,6 +46,7 @@ jobs:
           sudo apt-get install -y repo lz4 cpio binutils
           git config --global user.name "${{ github.actor }}"
           git config --global user.email "${{ github.actor }}@users.noreply.github.com"
+          free -h
 
       - name: Sync source
         run: |

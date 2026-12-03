@@ -85,6 +85,8 @@ jobs:
           export CCACHE_MAXSIZE=5G
           export USE_CCACHE=1
           export GOGC=50
+          export GOMEMLIMIT=10GiB
+          export GOMAXPROCS=2
           lunch twrp_avr
           (while true; do echo "$(date +%T) Building TWRP..."; free -h | sed -n 2p; sleep 60; done) &
           TIP_PID=$!

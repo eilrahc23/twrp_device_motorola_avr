@@ -79,6 +79,7 @@ jobs:
               sed -i '/compression_with_xor\.mk/d' device/motorola/avr/*.mk
             fi
             sed -i -E 's/(PRODUCT_SHIPPING_API_LEVEL[[:space:]]*:?=[[:space:]]*)[0-9]+/\132/g' device/motorola/avr/*.mk
+            sed -i -E 's/\bsystem_dlkm\b//g' device/motorola/avr/BoardConfig.mk
           fi
           for v in AVR_OS_VERSION AVR_OS_PATCH AVR_VENDOR_PATCH; do
             val=$(sed -n "s/^$v := //p" device/motorola/avr/BoardConfig.mk)

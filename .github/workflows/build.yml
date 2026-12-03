@@ -97,7 +97,7 @@ jobs:
           (while true; do echo "$(date +%T) Building TWRP..."; free -h | grep -E "Mem|Swap"; sleep 60; done) &
           TIP_PID=$!
           set -o pipefail
-          m -j1 recoveryimage 2>&1 | tee build.log
+          m -j4 recoveryimage 2>&1 | tee build.log
           RC=$?
           kill $TIP_PID
           exit $RC

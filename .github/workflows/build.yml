@@ -24,6 +24,9 @@ jobs:
 
       - name: Maximize build space
         uses: easimon/maximize-build-space@master
+        with:
+          root-reserve-mb: 4096
+          swap-size-mb: 8192
 
       - name: Check out device tree
         uses: actions/checkout@v4

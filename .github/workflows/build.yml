@@ -15,7 +15,7 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     permissions:
       contents: read
     steps:
@@ -41,6 +41,12 @@ jobs:
 
       - name: Setup zram
         run: |
+          sudo modprobe zram || true
+          echo lz4 | sudo tee /sys/block/zram0/comp_algorithm 2>/dev/null || true
+          echo 4G | sudo tee /sys/block/zram0/disksize 2>/dev/null || true
+          sudo mkswap /dev/zram0 2>/dev/null || true
+          sudo swapon -p 100 /dev/zram0 2>/dev/null || true
+          swapon --show || true
           free -h
           df -h
 
@@ -54,6 +60,8 @@ jobs:
 
       - name: Sync source
         run: |
+          mkdir -p "$PWD/tmp"
+          export TMPDIR="$PWD/tmp"
           repo init -u https://github.com/TWRP-Test/platform_manifest_twrp_aosp -b ${{ github.event.inputs.TWRP_MANIFEST_BRANCH }} --depth=1
           if [ "${{ github.event.inputs.USE_PINNED_MANIFEST }}" = true ]; then
             cp device-tree/manifest-pinned.xml .repo/manifests/avr-pinned.xml
@@ -79,19 +87,21 @@ jobs:
 
       - name: Build TWRP
         run: |
+          mkdir -p "$PWD/tmp"
+          export TMPDIR="$PWD/tmp"
           source build/envsetup.sh
           export ALLOW_MISSING_DEPENDENCIES=true
           export CCACHE_EXEC=$(command -v ccache)
           export CCACHE_MAXSIZE=5G
           export USE_CCACHE=1
-          export GOGC=50
-          export GOMEMLIMIT=10GiB
-          export GOMAXPROCS=2
+          export GOGC=20
+          export GOMEMLIMIT=6GiB
+          export GOMAXPROCS=1
           lunch twrp_avr
           (while true; do echo "$(date +%T) Building TWRP..."; free -h | sed -n 2p; sleep 60; done) &
           TIP_PID=$!
           set -o pipefail
-          m -j2 recoveryimage 2>&1 | tee build.log
+          m -j1 recoveryimage 2>&1 | tee build.log
           RC=$?
           kill $TIP_PID
           exit $RC

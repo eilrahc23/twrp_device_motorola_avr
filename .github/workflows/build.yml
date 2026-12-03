@@ -26,7 +26,7 @@ jobs:
         uses: easimon/maximize-build-space@master
         with:
           root-reserve-mb: 4096
-          swap-size-mb: 4096
+          swap-size-mb: 16384
 
       - name: Check out device tree
         uses: actions/checkout@v4
@@ -84,11 +84,12 @@ jobs:
           export CCACHE_EXEC=$(command -v ccache)
           export CCACHE_MAXSIZE=5G
           export USE_CCACHE=1
+          export GOGC=50
           lunch twrp_avr
           (while true; do echo "$(date +%T) Building TWRP..."; free -h | sed -n 2p; sleep 60; done) &
           TIP_PID=$!
           set -o pipefail
-          m recoveryimage 2>&1 | tee build.log
+          m -j2 recoveryimage 2>&1 | tee build.log
           RC=$?
           kill $TIP_PID
           exit $RC

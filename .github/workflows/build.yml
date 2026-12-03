@@ -50,14 +50,17 @@ jobs:
 
       - name: Sync source
         run: |
+          export GIT_TERMINAL_PROMPT=0
+          git config --global http.lowSpeedLimit 1000
+          git config --global http.lowSpeedTime 60
           repo init -u https://github.com/TWRP-Test/platform_manifest_twrp_aosp -b ${{ github.event.inputs.TWRP_MANIFEST_BRANCH }} --depth=1
           if [ "${{ github.event.inputs.USE_PINNED_MANIFEST }}" = true ]; then
             cp device-tree/manifest-pinned.xml .repo/manifests/avr-pinned.xml
             repo init -m avr-pinned.xml
           fi
-          (while true; do echo "Syncing source..."; sleep 60; done) &
+          (while true; do echo "$(date +%T) Syncing source..."; sleep 60; done) &
           TIP_PID=$!
-          repo sync -c --no-tags --no-clone-bundle -j$(nproc --all) || repo sync -c --no-tags --no-clone-bundle -j4
+          repo sync -c --no-tags --no-clone-bundle --optimized-fetch --prune --force-sync -j8 || repo sync -c --no-tags --no-clone-bundle --optimized-fetch --prune --force-sync -j4
           kill $TIP_PID
           repo manifest -r -o manifest-pinned.xml
           df -h .

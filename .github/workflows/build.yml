@@ -36,24 +36,15 @@ jobs:
           create-symlink: true
           key: twrp-avr
 
-      - name: Setup zram
+      - name: Setup swap
         run: |
-          sudo apt-get update
-          if sudo apt-get install -y linux-modules-extra-$(uname -r) zram-tools && sudo modprobe zram; then
-            sudo sed -i 's/^#PERCENT=50/PERCENT=90/' /etc/default/zramswap
-            sudo sed -i 's/^#PRIORITY=100/PRIORITY=1000/' /etc/default/zramswap
-            sudo systemctl restart zramswap
-            zramctl
-          else
-            echo "zram unavailable on $(uname -r), falling back to 8G swapfile in RUNNER_TEMP..."
-            SWAP_FILE="${RUNNER_TEMP}/swapfile"
-            sudo fallocate -l 8G "$SWAP_FILE"
-            sudo chmod 600 "$SWAP_FILE"
-            sudo mkswap "$SWAP_FILE"
-            sudo swapon "$SWAP_FILE"
-          fi
-          free -h
-          df -h .
+       SWAP_FILE="${RUNNER_TEMP}/swapfile"
+       sudo fallocate -l 8G "$SWAP_FILE"
+       sudo chmod 600 "$SWAP_FILE"
+       sudo mkswap "$SWAP_FILE"
+       sudo swapon "$SWAP_FILE"
+       free -h
+       df -h .
 
       - name: Setup environment
         run: |

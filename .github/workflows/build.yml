@@ -102,7 +102,9 @@ jobs:
           export USE_CCACHE=1
           export GOGC=40
           export GOMEMLIMIT=11GiB
-          lunch twrp_avr
+          set +e
+          lunch twrp_avr-eng
+          set -e
           (while true; do echo "$(date +%T) Building TWRP..."; free -h | grep -E "Mem|Swap"; sleep 60; done) &
           TIP_PID=$!
           set -o pipefail

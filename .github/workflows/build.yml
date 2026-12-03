@@ -55,7 +55,7 @@ jobs:
           export GIT_TERMINAL_PROMPT=0
           git config --global http.lowSpeedLimit 1000
           git config --global http.lowSpeedTime 60
-          repo init -u https://github.com/TWRP-Test/platform_manifest_twrp_aosp -b ${{ github.event.inputs.TWRP_MANIFEST_BRANCH }} --depth=1
+          repo init -u https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aosp.git -b ${{ github.event.inputs.TWRP_MANIFEST_BRANCH }} --depth=1
           if [ "${{ github.event.inputs.USE_PINNED_MANIFEST }}" = true ]; then
             cp device-tree/manifest-pinned.xml .repo/manifests/avr-pinned.xml
             repo init -m avr-pinned.xml

@@ -38,12 +38,19 @@ jobs:
 
       - name: Setup zram
         run: |
-          sudo apt-get install -y linux-modules-extra-$(uname -r) zram-tools
-          sudo modprobe zram
-          sudo sed -i 's/^#PERCENT=50/PERCENT=90/' /etc/default/zramswap
-          sudo sed -i 's/^#PRIORITY=100/PRIORITY=1000/' /etc/default/zramswap
-          sudo systemctl restart zramswap
-          zramctl
+          sudo apt-get update
+          if sudo apt-get install -y linux-modules-extra-$(uname -r) zram-tools && sudo modprobe zram; then
+            sudo sed -i 's/^#PERCENT=50/PERCENT=90/' /etc/default/zramswap
+            sudo sed -i 's/^#PRIORITY=100/PRIORITY=1000/' /etc/default/zramswap
+            sudo systemctl restart zramswap
+            zramctl
+          else
+            echo "zram unavailable on $(uname -r), falling back to 12G swapfile..."
+            sudo fallocate -l 12G /swapfile
+            sudo chmod 600 /swapfile
+            sudo mkswap /swapfile
+            sudo swapon /swapfile
+          fi
           free -h
           df -h .
 

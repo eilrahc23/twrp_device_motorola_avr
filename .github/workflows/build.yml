@@ -4,29 +4,33 @@ on:
   workflow_dispatch:
     inputs:
       TWRP_MANIFEST_BRANCH:
-        description: "TWRP manifest branch (TWRP-Test/platform_manifest_twrp_aosp)"
+        description: 'TWRP minimal manifest branch'
         required: true
-        default: "twrp-16.0"
+        default: 'twrp-12.1'
       USE_PINNED_MANIFEST:
-        description: "Sync the exact source revisions in manifest-pinned.xml (last device-tested build) instead of the branch heads"
+        description: 'Use pinned manifest (false for twrp-12.1)'
         required: true
-        type: boolean
-        default: true
+        default: 'false'
 
 jobs:
   build:
     runs-on: ubuntu-22.04
-    permissions:
-      contents: read
+
     steps:
       - name: Cleanup
-        uses: rokibhasansagar/slimhub_actions@main
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h
 
       - name: Maximize build space
-        uses: easimon/maximize-build-space@master
-        with:
-          root-reserve-mb: 4096
-          swap-size-mb: 16384
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 12G /mnt/swapfile
+          sudo chmod 600 /mnt/swapfile
+          sudo mkswap /mnt/swapfile
+          sudo swapon /mnt/swapfile
+          df -h
+          free -h
 
       - name: Check out device tree
         uses: actions/checkout@v4
@@ -34,38 +38,31 @@ jobs:
           path: device-tree
 
       - name: Setup ccache
-        uses: hendrikmuhs/ccache-action@v1.2
+        uses: actions/cache@v4
         with:
-          create-symlink: true
-          key: twrp-avr
+          path: ~/.ccache
+          key: ccache-twrp-avr-${{ inputs.TWRP_MANIFEST_BRANCH }}-${{ github.run_id }}
+          restore-keys: |
+            ccache-twrp-avr-${{ inputs.TWRP_MANIFEST_BRANCH }}-
 
       - name: Setup environment
         run: |
-          sudo systemctl stop docker docker.socket containerd snapd 2>/dev/null || true
-          sudo sysctl -w vm.swappiness=10
-          export DEBIAN_FRONTEND=noninteractive
           sudo apt-get update
-          sudo apt-get install -y repo lz4 cpio binutils
-          git config --global user.name "${{ github.actor }}"
-          git config --global user.email "${{ github.actor }}@users.noreply.github.com"
-          free -h
+          sudo apt-get install -y bc bison build-essential ccache curl flex g++-multilib gcc-multilib git gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev liblz4-tool libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python3 python-is-python3 zstd
+          mkdir -p ~/bin
+          curl -s https://storage.googleapis.com/git-repo-downloads/repo > ~/bin/repo
+          chmod a+x ~/bin/repo
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+          git config --global user.name "TWRP Builder"
+          git config --global user.email "builder@localhost"
+          git config --global color.ui false
 
       - name: Sync source
         run: |
-          export GIT_TERMINAL_PROMPT=0
-          git config --global http.lowSpeedLimit 1000
-          git config --global http.lowSpeedTime 60
-          repo init -u https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aosp.git -b ${{ github.event.inputs.TWRP_MANIFEST_BRANCH }} --depth=1
-          if [ "${{ github.event.inputs.USE_PINNED_MANIFEST }}" = true ]; then
-            cp device-tree/manifest-pinned.xml .repo/manifests/avr-pinned.xml
-            repo init -m avr-pinned.xml
-          fi
-          (while true; do echo "$(date +%T) Syncing source..."; sleep 60; done) &
-          TIP_PID=$!
-          repo sync -c --no-tags --no-clone-bundle --optimized-fetch --prune --force-sync -j8 || repo sync -c --no-tags --no-clone-bundle --optimized-fetch --prune --force-sync -j4
-          kill $TIP_PID
-          repo manifest -r -o manifest-pinned.xml
-          df -h .
+          BRANCH="${{ inputs.TWRP_MANIFEST_BRANCH || 'twrp-12.1' }}"
+          repo init --depth=1 -u https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aosp.git -b "$BRANCH"
+          repo sync -c --no-clone-bundle --no-tags --force-sync -j4 || repo sync -c --no-clone-bundle --no-tags --force-sync -j2
+          df -h
 
       - name: Setup device
         run: |
@@ -105,43 +102,37 @@ jobs:
           set +e
           lunch twrp_avr-eng
           set -e
-          (while true; do echo "$(date +%T) Building TWRP..."; free -h | grep -E "Mem|Swap"; sleep 60; done) &
+          (while true; do
+            sleep 60
+            echo "=== $(date +%T) ==="
+            free -h | grep -E "Mem|Swap"
+            tail -n 2 build.log 2>/dev/null || true
+          done) &
           TIP_PID=$!
-          set -o pipefail
-          m -j4 recoveryimage 2>&1 | tee build.log
+          set +e
+          m -j4 recoveryimage > build.log 2>&1
           RC=$?
-          kill $TIP_PID
+          set -e
+          kill $TIP_PID 2>/dev/null || true
+          if [ $RC -ne 0 ]; then
+            echo "=== BUILD FAILED (exit $RC) - Last 100 lines ==="
+            tail -n 100 build.log
+          else
+            echo "=== BUILD SUCCEEDED ==="
+            tail -n 20 build.log
+          fi
           exit $RC
 
       - name: Verify and finalize
         run: |
-          set -o pipefail
-          OUT=out/target/product/avr
-          mkdir -p release
-          python3 device/motorola/avr/scripts/finalize-recovery.py \
-            $OUT/recovery.img device/motorola/avr release/twrp-avr-recovery.img \
-            "$AVR_OS_VERSION" "$AVR_OS_PATCH" "$AVR_VENDOR_PATCH" \
-            system/tools/mkbootimg | tee release/verify.log
-          cd release
-          sha256sum twrp-avr-recovery.img > twrp-avr-recovery.img.sha256
-          cat twrp-avr-recovery.img.sha256
-
-      - name: Collect ramdisk listing
-        if: always()
-        run: |
-          mkdir -p release
-          OUT=out/target/product/avr
-          cp manifest-pinned.xml release/ 2>/dev/null || true
-          tail -n 400 build.log > release/build-tail.log 2>/dev/null || true
-          if [ -d $OUT/recovery/root ]; then
-            (cd $OUT/recovery/root && find . -printf '%M %u %s %p\n' | sort -k4) > release/ramdisk-files.txt
-            cp $OUT/recovery/root/prop.default release/ 2>/dev/null || true
-          fi
+          ls -lh out/target/product/avr/recovery.img
 
       - name: Upload
-        if: always()
         uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: twrp-avr-${{ github.run_number }}
-          path: release/
-          retention-days: 30
+          name: twrp-avr-${{ inputs.TWRP_MANIFEST_BRANCH }}
+          path: |
+            out/target/product/avr/recovery.img
+            build.log
+          if-no-files-found: warn

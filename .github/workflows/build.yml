@@ -82,6 +82,8 @@ jobs:
             grep -qxF "$AVR_OS_VERSION" "$CTS_RELEASES" || echo "$AVR_OS_VERSION" >> "$CTS_RELEASES"
             echo "Verified CTS platform_releases.txt includes: $AVR_OS_VERSION"
           fi
+          sed -i 's/--exclude=cache/--exclude=cache --exclude=\/root\/odm\/etc/g' build/make/core/Makefile
+          grep -n "exclude=/root/odm/etc" build/make/core/Makefile
 
       - name: Build TWRP
         run: |
